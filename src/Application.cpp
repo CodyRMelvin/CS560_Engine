@@ -185,7 +185,7 @@ void Application::Run()
 
         ImGui::Begin("Config");
         // Shows framerate in window
-        ImGui::Text( std::format( "FPS: {:.3}", ImGui::GetIO().Framerate ).c_str());
+        ImGui::Text( "%s", std::format( "FPS: {:.3}", ImGui::GetIO().Framerate ).c_str() );
         // Box to toggle rending the mesh
         ImGui::Checkbox( "Render Mesh", &RenderDevice::Get().config.renderMesh );
         // Box to toggle rending the skeleton
@@ -215,7 +215,7 @@ void Application::Run()
             ImGui::EndListBox();
         }
 
-        // Create list box of each available scene so that used may switch between them
+        // Create list box of each available scene so that user may switch between them
         if ( ImGui::BeginListBox("Loaded Model") )
         {
             for ( int i = 0; i < m_files.size(); ++i )
