@@ -17,7 +17,7 @@
 #include <cmath>
 #include <array>
 #include <format>
-                #include <print>
+#include <print>
 
 // global constant epsilon value
 constexpr float epsilon = std::numeric_limits<float>::epsilon();
@@ -78,47 +78,71 @@ inline Quat SphericalLerp( Quat q1, Quat q2, float alpha )
            q2 * ( std::sin( alpha * theta ) / sinTheta );
 }
 
-template < size_t ROWS, size_t COLUMNS >
+template <size_t ROWS>
 class LinearSystemSolver
 {
+    private:
+        static constexpr size_t COLUMNS = ROWS + 1;
+        using Row = std::array< double, COLUMNS >;
+
     public:
         LinearSystemSolver()
         : m_matrix()
         , m_unknowns()
         , m_isSolved(false)
         , m_rowsAdded(0)
-        { m_unknowns.fill(0); }
+        { 
+            static_assert( ROWS > 0, "Non-zero number of rows is required" );
+            m_unknowns.fill(0); 
+        }
 
-        ~LinearSystemSolver() = default;
-
-        LinearSystemSolver< ROWS, COLUMNS >& AddRow( std::array< float, COLUMNS > row )
+        LinearSystemSolver<ROWS>& AddRow( const std::array< double, COLUMNS >& row )
         {
-            if( m_rowsAdded >= ROWS )
+            if( m_rowsAdded >= ROWS || m_isSolved )
                 return *this;
 
             m_matrix[m_rowsAdded++] = row;
+            m_isSolved = false;
             return *this;
         }
 
-        void Solve()
+        void Clear()
         {
-            PartialPivot();
+            m_isSolved = false;
+            m_unknowns.fill(0);
+            m_matrix.fill( Row(0) );
         }
 
-        bool IsSolved() { return m_isSolved; }
-
-        std::array< float, ROWS > GetUnknowns()
+        bool Solve()
         {
-            if(!m_isSolved)
-                Solve();
+            if ( m_rowsAdded != ROWS )
+                return false;
 
+            bool check = PartialPivot();
+            check &= BackSubstitution();
+
+            m_isSolved = check;
+            if (!check)
+                return false;
+
+            for ( size_t i = 0; i < ROWS; ++i )
+                m_unknowns[i] = m_matrix[i].back();
+
+            return true;
+        }
+
+        bool IsSolved() const { return m_isSolved; }
+
+        std::array< double, ROWS > GetUnknowns() const
+        {
+            assert( m_isSolved && "Attempted to get unknowns without solution" );
             return m_unknowns;
         }
 
-        std::string RowToString( size_t row )
+        std::string RowToString( size_t row ) const
         {
             std::string str;
-            Row r = m_matrix[row];
+            const Row& r = m_matrix[row];
             for( size_t i = 0; i < COLUMNS; ++i )
             {
                 str += std::format( "{}, ", r[i] );
@@ -134,25 +158,7 @@ class LinearSystemSolver
             std::swap( m_matrix[row1], m_matrix[row2] );
         }
 
-        void AddRowScaled( size_t from, size_t to, float scalar )
-        {
-            Row& source = m_matrix[from];
-            Row& destination = m_matrix[to];
-
-            for( size_t i = 0; i < COLUMNS; ++i )
-                destination[i] += source[i] * scalar;
-        }
-
-        void SubRow( size_t from, size_t to )
-        {
-            Row& source = m_matrix[from];
-            Row& destination = m_matrix[to];
-
-            for( size_t i = 0; i < COLUMNS; ++i )
-                destination[i] -= source[i];
-        }
-
-        void SubRowScaled( size_t from, size_t to, float scalar )
+        void SubRows( size_t from, size_t to, double scalar )
         {
             Row& source = m_matrix[from];
             Row& destination = m_matrix[to];
@@ -161,7 +167,7 @@ class LinearSystemSolver
                 destination[i] -= source[i] * scalar;
         }
 
-        void ScaleRow( size_t row, float scalar )
+        void ScaleRow( size_t row, double scalar )
         {
             Row& source = m_matrix[row];
 
@@ -174,13 +180,16 @@ class LinearSystemSolver
             size_t pivot = column;
             for( size_t i = column + 1; i < ROWS; ++i )
             {
+                if ( std::abs( m_matrix[i][column] ) <= epsilon )
+                    return false;
+
                 if ( std::abs( m_matrix[i][column] ) > std::abs( m_matrix[pivot][column] ) )
                     pivot = i;
             }
              return pivot;
         }
 
-        void PartialPivot()
+        bool PartialPivot()
         {
             for ( size_t i = 0; i < ROWS; ++i )
             {
@@ -191,23 +200,37 @@ class LinearSystemSolver
 
                 // Scale row 1 such that it's leading term is 1
                 ScaleRow( i, 1.f / m_matrix[i][i] );
+                // Force a value of 1 to avoid rounding discrepancies
+                m_matrix[i][i] = 1.f;
 
                 // Use first row to eliminate first element of each other row
                 for ( int j = i + 1; j < ROWS; ++j )
                 {
                     if ( std::abs( m_matrix[j][i] ) > epsilon )
-                        SubRowScaled( i, j, m_matrix[j][i] );
+                        SubRows( i, j, m_matrix[j][i] );
                 }
-                //std::println( "{}", RowToString(0) );
-                //std::println( "{}", RowToString(1) );
-                //std::println( "{}", RowToString(2) );
-                //std::println();
             }
+
+            return true;
         }
 
-        using Row = std::array< float, COLUMNS >;
+        bool BackSubstitution()
+        {
+            for ( size_t i = ROWS ; i-- > 0; )
+            {
+                for ( size_t j = i; j-- > 0; )
+                {
+                    if ( std::abs( m_matrix[j][i] ) <= epsilon )
+                        continue;
+                    SubRows( i, j, m_matrix[j][i] );
+                }
+            }
+
+            return true;
+        }
+
         std::array< Row, ROWS > m_matrix;
-        std::array< float, ROWS > m_unknowns;
+        std::array< double, ROWS > m_unknowns;
         size_t m_rowsAdded;
         bool m_isSolved;
 };
