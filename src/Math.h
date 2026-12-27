@@ -15,9 +15,7 @@
 #include <fastgltf/math.hpp>
 
 #include <cmath>
-#include <array>
 #include <format>
-#include <print>
 
 // global constant epsilon value
 constexpr float epsilon = std::numeric_limits<float>::epsilon();
@@ -78,26 +76,28 @@ inline Quat SphericalLerp( Quat q1, Quat q2, float alpha )
            q2 * ( std::sin( alpha * theta ) / sinTheta );
 }
 
-template <size_t ROWS>
 class LinearSystemSolver
 {
     private:
-        static constexpr size_t COLUMNS = ROWS + 1;
-        using Row = std::array< double, COLUMNS >;
+        using Row = std::vector<double>;
 
     public:
-        LinearSystemSolver()
+        LinearSystemSolver( size_t rows )
         : m_matrix()
         , m_unknowns()
         , m_isSolved(false)
         , m_rowsAdded(0)
+        , ROWS(rows)
+        , COLUMNS(rows + 1)
         { 
-            static_assert( ROWS > 0, "Non-zero number of rows is required" );
-            m_unknowns.fill(0); 
+            assert( rows > 0 && "Non-zero number of rows is required" );
+            m_unknowns.resize( ROWS, 0 );
+            m_matrix.resize( ROWS, Row( COLUMNS, 0 ) );
         }
 
-        LinearSystemSolver<ROWS>& AddRow( const std::array< double, COLUMNS >& row )
+        LinearSystemSolver& AddRow( const std::vector<double>& row )
         {
+            assert( row.size() == COLUMNS && "Improper row size added" );
             if( m_rowsAdded >= ROWS || m_isSolved )
                 return *this;
 
@@ -110,8 +110,8 @@ class LinearSystemSolver
         {
             m_isSolved = false;
             m_rowsAdded = false;
-            m_unknowns.fill(0);
-            m_matrix.fill( Row(0) );
+            std::fill( m_unknowns.begin(), m_unknowns.end(), 0 );
+            std::fill( m_matrix.begin(), m_matrix.end(), Row( COLUMNS, 0 ) );
         }
 
         bool Solve()
@@ -136,7 +136,7 @@ class LinearSystemSolver
 
         bool IsSolved() const { return m_isSolved; }
 
-        const std::array< double, ROWS >& GetUnknowns() const
+        const std::vector<double>& GetUnknowns() const
         {
             assert( m_isSolved && "Attempted to get unknowns without solution" );
             return m_unknowns;
@@ -234,10 +234,12 @@ class LinearSystemSolver
             return true;
         }
 
-        std::array< Row, ROWS > m_matrix;
-        std::array< double, ROWS > m_unknowns;
+        std::vector<Row> m_matrix;
+        std::vector<double> m_unknowns;
         size_t m_rowsAdded;
         bool m_isSolved;
+        const size_t ROWS;
+        const size_t COLUMNS;
 };
 
 #endif
