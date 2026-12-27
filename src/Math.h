@@ -109,22 +109,25 @@ class LinearSystemSolver
         void Clear()
         {
             m_isSolved = false;
+            m_rowsAdded = false;
             m_unknowns.fill(0);
             m_matrix.fill( Row(0) );
         }
 
         bool Solve()
         {
+            if (m_isSolved)
+                return true;
+
             if ( m_rowsAdded != ROWS )
                 return false;
 
-            bool check = PartialPivot();
-            check &= BackSubstitution();
-
-            m_isSolved = check;
-            if (!check)
+            if ( !PartialPivot() )
+                return false;
+            if ( !EliminatePivots() )
                 return false;
 
+            m_isSolved = true;
             for ( size_t i = 0; i < ROWS; ++i )
                 m_unknowns[i] = m_matrix[i].back();
 
@@ -133,7 +136,7 @@ class LinearSystemSolver
 
         bool IsSolved() const { return m_isSolved; }
 
-        std::array< double, ROWS > GetUnknowns() const
+        const std::array< double, ROWS >& GetUnknowns() const
         {
             assert( m_isSolved && "Attempted to get unknowns without solution" );
             return m_unknowns;
@@ -141,6 +144,8 @@ class LinearSystemSolver
 
         std::string RowToString( size_t row ) const
         {
+            assert( row < ROWS && "Row index out of bounds");
+
             std::string str;
             const Row& r = m_matrix[row];
             for( size_t i = 0; i < COLUMNS; ++i )
@@ -175,18 +180,15 @@ class LinearSystemSolver
                 source[i] *= scalar;
         }
 
-        size_t FindPivot( size_t column )
+        size_t FindPivot( size_t column, size_t& pivot )
         {
-            size_t pivot = column;
+            pivot = column;
             for( size_t i = column + 1; i < ROWS; ++i )
             {
-                if ( std::abs( m_matrix[i][column] ) <= epsilon )
-                    return false;
-
                 if ( std::abs( m_matrix[i][column] ) > std::abs( m_matrix[pivot][column] ) )
                     pivot = i;
             }
-             return pivot;
+            return std::abs( m_matrix[pivot][column] ) > epsilon;
         }
 
         bool PartialPivot()
@@ -194,17 +196,20 @@ class LinearSystemSolver
             for ( size_t i = 0; i < ROWS; ++i )
             {
                 // Get pivot row and swap it with the first row
-                size_t pivot = FindPivot(i);
+                size_t pivot;
+                if ( !FindPivot( i, pivot ) )
+                    return false;
+
                 if ( pivot != i )
                     SwapRows( pivot, i );
 
                 // Scale row 1 such that it's leading term is 1
-                ScaleRow( i, 1.f / m_matrix[i][i] );
+                ScaleRow( i, 1. / m_matrix[i][i] );
                 // Force a value of 1 to avoid rounding discrepancies
-                m_matrix[i][i] = 1.f;
+                m_matrix[i][i] = 1.;
 
                 // Use first row to eliminate first element of each other row
-                for ( int j = i + 1; j < ROWS; ++j )
+                for ( size_t j = i + 1; j < ROWS; ++j )
                 {
                     if ( std::abs( m_matrix[j][i] ) > epsilon )
                         SubRows( i, j, m_matrix[j][i] );
@@ -214,7 +219,7 @@ class LinearSystemSolver
             return true;
         }
 
-        bool BackSubstitution()
+        bool EliminatePivots()
         {
             for ( size_t i = ROWS ; i-- > 0; )
             {
