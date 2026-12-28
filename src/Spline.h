@@ -5,15 +5,6 @@
 // Brief  : Public interface of spline object
 //*************************************************************************************************
 
-// Contains container of n+1 ordered points (good iteration and insertion)
-// P function maps a table index to a point
-// Whole inputs to P will output a point directly from the table
-// Decimal inputs require the interpolation between Pi and Pi+1
-
-// Need lookup table for abcd at each i
-
-// Also contains lookup table for arclength, likely lazily evaluated
-
 #ifndef SPLINE_H
 #define SPLINE_H
 
@@ -35,12 +26,13 @@ class Spline
     private:
         struct Segment
         {
-            glm::vec3 a, b, c, d;
+            glm::dvec3 a, b, c, d;
         };
 
         std::deque<glm::vec3> m_points;
         bool m_isSolved;
         std::vector<Segment> m_segments;
+        std::vector<double> m_lengths;
 
         void Solve();
 };

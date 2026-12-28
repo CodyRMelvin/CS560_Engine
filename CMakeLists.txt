@@ -32,8 +32,8 @@ set( CMAKE_CXX_STANDARD 23 )
 target_compile_features( ${PROJECT_NAME} PUBLIC cxx_std_23 )
 
 set( CMAKE_CXX_FLAGS "-Wall -Werror -Wextra" )
-set( CMAKE_CXX_FLAGS_DEBUG "-O0 -g" )
-set( CMAKE_CXX_FLAGS_RELWITHDEBINFO "-O4 -g" )
+set( CMAKE_CXX_FLAGS_DEBUG "-O0 -g -fsanitize=address -fsanitize=undefined" )
+set( CMAKE_CXX_FLAGS_RELWITHDEBINFO "-O4 -g -fsanitize=address -fsanitize=undefined" )
 set( CMAKE_CXX_FLAGS_RELEASE "-O4 -DNDEBUG" )
 # set( CMAKE_EXPORT_COMPILE_COMMANDS ON )
 

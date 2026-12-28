@@ -10,10 +10,16 @@
 #include <stdexcept>
 #include "Spline.h"
 
+#include <algorithm>
+#include <cassert>
+#include <cmath>
+#include <iostream>
+#include <random>
+#include <stdexcept>
+#include <vector>
+
 int main ( int argc, char* argv[] )
-{ 
-    Spline s;
-    /*
+{   
     // Create application
     Application& app = Application::Get();
     // Initialize appliaction and catch any runtime errors
@@ -34,7 +40,6 @@ int main ( int argc, char* argv[] )
     }
     // Shutdown application when runtime loop exits
     app.Shutdown();
-    */
     
     return 0;
 }

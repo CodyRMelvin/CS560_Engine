@@ -7,28 +7,39 @@
 
 #include "Spline.h"
 #include "Common.h"
+#include <algorithm>
+#include <stdexcept>
 
 Spline::Spline()
     : m_points()
     , m_isSolved(false)
     , m_segments()
+    , m_lengths()
 { }
 
 glm::vec3 Spline::Interpolate( float t )
 {
+    if ( m_points.empty() )
+        return {};
+
+    if ( m_points.size() == 1 )
+        return m_points.front();
+
     if (!m_isSolved)
         Solve();
 
-    float totalt = t * m_points.size();
-    size_t pi =  static_cast<size_t>( std::trunc(totalt) );
-    glm::vec3 p1 = m_points[pi];
-    float minort = std::fmod( totalt, 1.f ); 
+    t = std::clamp( t, 0.f, 1.f );
+    double u = static_cast<double>(t) *  m_lengths.back();
 
-    if (  minort <= epsilon )
-        return p1;
+    if ( u >= m_lengths.back() )
+        return m_points.back();
 
-    Segment s = m_segments[pi];
-    return p1 + s.a * t * t * t + s.b * t * t + s.c * t + s.d;
+    const auto it = std::upper_bound( m_lengths.begin(), m_lengths.end(), u);
+    const size_t pi = std::distance( m_lengths.begin(), it ) - 1;
+    u -= m_lengths[pi];
+    const Segment& s = m_segments[pi];
+
+    return glm::vec3( s.a * u * u * u + s.b * u * u + s.c * u + s.d );
 }
 
 void Spline::Solve()
@@ -36,17 +47,18 @@ void Spline::Solve()
     assert( m_points.size() >= 2 && "At least 2 m_points are required" );
 
     size_t rowsize = 4 * ( m_points.size() - 1 ); 
+    std::vector<double> arr = std::vector<double>( rowsize + 1, 0. );
     LinearSystemSolver solverx = LinearSystemSolver(rowsize);
     LinearSystemSolver solvery = LinearSystemSolver(rowsize);
     LinearSystemSolver solverz = LinearSystemSolver(rowsize);
-
-    std::vector<double> arr = std::vector<double>( rowsize + 1, 0. );
-    std::vector<double> x = std::vector<double>( m_points.size(), 0. );
+    m_lengths = std::vector( m_points.size(), 0. );
 
     for ( size_t i = 1; i < m_points.size(); ++i )
     {
-        x[i] = x[i-1] + glm::length( m_points[i] - m_points[i-1] );
-        assert( std::abs( x[i] ) > epsilon && "Consecutive m_points are not distinct" );
+        const double dist = glm::length( m_points[i] - m_points[i-1] );
+        assert( dist > epsilon && "Consecutive points are not distinct" );
+
+        m_lengths[i] = m_lengths[i-1] + dist;
     }
 
     for ( size_t i = 0; i < m_points.size() - 1; ++i )
@@ -62,7 +74,7 @@ void Spline::Solve()
         solverz.AddRow(arr);
 
         std::fill( arr.begin(), arr.end(), 0. );
-        const double h = x[i + 1] - x[i];
+        const double h = m_lengths[i + 1] - m_lengths[i];
 
         arr[offset]   = h*h*h;
         arr[offset+1] = h*h;
@@ -81,7 +93,7 @@ void Spline::Solve()
     for ( size_t i = 0; i < m_points.size() - 2; ++i )
     {
         const size_t offset = i*4;
-        const double h = x[i + 1] - x[i];
+        const double h = m_lengths[i + 1] - m_lengths[i];
 
         arr[offset]   = 3 * h * h;
         arr[offset+1] = 2 * h;
@@ -108,18 +120,21 @@ void Spline::Solve()
     solverz.AddRow(arr);
 
     std::fill( arr.begin(), arr.end(), 0. );
-    arr[rowsize-4] = 6 * ( x.back() - x[ x.size() - 2 ] );
+    arr[rowsize-4] = 6 * ( m_lengths.back() - m_lengths[ m_lengths.size() - 2 ] );
     arr[rowsize-3] = 2;
     solverx.AddRow(arr);
     solvery.AddRow(arr);
     solverz.AddRow(arr);
 
-    assert( solverx.Solve() && solvery.Solve() && solverz.Solve() && "Failed to solve systems" );
+    bool check = solverx.Solve() && solvery.Solve() && solverz.Solve(); 
+    assert( check && "Failed to solve systems" );
 
     auto xs = solverx.GetUnknowns();
     auto ys = solvery.GetUnknowns();
     auto zs = solverz.GetUnknowns();
 
+    m_segments.clear();
+    m_segments.reserve( xs.size() / 4 );
     for ( size_t i = 0; i < xs.size() ; i += 4 )
     {
         Spline::Segment ss;
@@ -136,35 +151,45 @@ void Spline::Solve()
 Spline& Spline::AddPoint( glm::vec3 p )
 {
     m_points.push_back(p);
+    m_isSolved = false;
     return *this;
 }
 
 Spline& Spline::InsertPoint( glm::vec3 p, size_t index )
 {
-    if ( index == 0 )
-        m_points.push_front(p);
-    if ( index == m_points.size() )
-        m_points.push_front(p);
-    else
-        m_points.insert( m_points.begin() + index, p );
+    if ( index >= m_points.size() )
+        throw std::out_of_range("Accessing spline points out of bounds");
 
+    m_points.insert( m_points.begin() + index, p );
+    m_isSolved = false;
     return *this;
 }
 
 Spline& Spline::RemovePoint( size_t index )
 {
+    if ( index >= m_points.size() )
+        throw std::out_of_range("Accessing spline points out of bounds");
+
     m_points.erase( m_points.begin() + index );
+    m_isSolved = false;
     return *this;
 }
 
 Spline& Spline::SetPoint( glm::vec3 p, size_t index )
 {
+    if ( index >= m_points.size() )
+        throw std::out_of_range("Accessing spline points out of bounds");
+
     m_points[index] = p;
+    m_isSolved = false;
     return *this;
 }
 
 glm::vec3 Spline::GetPoint( size_t index ) const
 {
+    if ( index >= m_points.size() )
+        throw std::out_of_range("Accessing spline points out of bounds");
+
     return m_points[index];
 }
 
