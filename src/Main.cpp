@@ -12,6 +12,7 @@
 
 int main ( int argc, char* argv[] )
 { 
+    Spline s;
     /*
     // Create application
     Application& app = Application::Get();
