@@ -18,7 +18,7 @@
 #include <format>
 
 // global constant epsilon value
-constexpr float epsilon = std::numeric_limits<float>::epsilon();
+constexpr double epsilon = std::numeric_limits<double>::epsilon();
 
 // float clamp function
 inline float Clamp( float x, float min, float max )
@@ -116,6 +116,7 @@ class LinearSystemSolver
 
         bool Solve()
         {
+            const auto originalMatrix = m_matrix;
             if (m_isSolved)
                 return true;
 
@@ -206,7 +207,7 @@ class LinearSystemSolver
                 // Scale row 1 such that it's leading term is 1
                 ScaleRow( i, 1. / m_matrix[i][i] );
                 // Force a value of 1 to avoid rounding discrepancies
-                m_matrix[i][i] = 1.;
+                //m_matrix[i][i] = 1.;
 
                 // Use first row to eliminate first element of each other row
                 for ( size_t j = i + 1; j < ROWS; ++j )
