@@ -40,6 +40,10 @@ class Spline
         Spline& SetPoint( glm::vec3 p, size_t index );
         glm::vec3 GetPoint( size_t index ) const;
 
+        void Solve();
+
+        friend struct SplineTestAccess;    
+
     private:
         struct Segment
         {
@@ -57,8 +61,6 @@ class Spline
 
         std::vector<ArcSegment> m_arcLengthTable;
         static constexpr int ARC_INTERVALS_PER_SEGMENT = 10;
-
-        void Solve();
 };
 
 #endif

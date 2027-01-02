@@ -8,15 +8,7 @@
 #include "Application.h"
 #include "Math.h"
 #include <stdexcept>
-#include "Spline.h"
-
-#include <algorithm>
-#include <cassert>
-#include <cmath>
-#include <iostream>
-#include <random>
-#include <stdexcept>
-#include <vector>
+#include "Spline.h" 
 
 int main ( int argc, char* argv[] )
 {   

@@ -32,10 +32,12 @@ glm::vec3 Spline::Interpolate( double t )
 
     t = std::clamp( t, 0., 1. );
 
-    if ( t >= m_chords.back() )
+    if ( t >= 1. )
         return m_points.back();
 
-    const auto it = std::upper_bound( m_chords.begin(), m_chords.end(), t);
+    t *= m_chords.back();
+
+    const auto it = std::upper_bound( m_chords.begin(), m_chords.end(), t );
     const size_t pi = std::distance( m_chords.begin(), it ) - 1;
     t -= m_chords[pi];
     t /= m_chords[ pi + 1 ] - m_chords[pi];
@@ -60,8 +62,9 @@ double Spline::ArcLength( double t )
     if ( t >= 1. )
         return m_arcLengthTable.back().d;
 
+    // std::upper_bound is a binary search algorithm
     auto it = std::upper_bound( m_arcLengthTable.begin(), m_arcLengthTable.end(), t,
-                                []( float comp, const ArcSegment& as )
+                                []( double comp, const ArcSegment& as )
                                 {
                                     return comp < as.v;
                                 });
@@ -69,10 +72,10 @@ double Spline::ArcLength( double t )
     if ( it == m_arcLengthTable.end() )
         return m_arcLengthTable.back().d;
 
-    const float s1 = it->d;
-    const float du = it->v - ( it - 1 )->v;
-    const float u0 = ( it - 1 )->v;
-    const float s0 = ( it - 1 )->d;
+    const double s1 = it->d;
+    const double du = it->v - ( it - 1 )->v;
+    const double u0 = ( it - 1 )->v;
+    const double s0 = ( it - 1 )->d;
 
     return s0 + ( t - u0 ) / du * ( s1 - s0 );
 }
@@ -85,16 +88,17 @@ double Spline::InverseArcLength( double length )
     if (!m_isSolved)
         Solve();
 
-    if ( length <= epsilon )
-        return 0.f;
-
     if ( length >= m_arcLengthTable.back().d )
         return 1.f;
 
     length = std::clamp( length, 0., m_arcLengthTable.back().d );
 
+    if ( length <= 0.0 )
+        return 0.f;
+
+    // std::upper_bound is a binary search algorithm
     auto it = std::upper_bound( m_arcLengthTable.begin(), m_arcLengthTable.end(), length,
-                                []( float comp, const ArcSegment& as )
+                                []( double comp, const ArcSegment& as )
                                 {
                                     return comp < as.d;
                                 });
@@ -185,7 +189,7 @@ void Spline::Solve()
         std::fill( arr.begin(), arr.end(), 0. );
     }
 
-    float h = ( m_chords[1] - m_chords[0] );
+    double h = ( m_chords[1] - m_chords[0] );
     arr[1] = 2. / ( h * h );
     solverx.AddRow(arr);
     solvery.AddRow(arr);
