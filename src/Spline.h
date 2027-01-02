@@ -5,6 +5,21 @@
 // Brief  : Public interface of spline object
 //*************************************************************************************************
 
+/*
+
+v: length 100v% along the curve ( [0.0,v],[v,1.0] )
+d: distance between parametric entries ( 1 / number of entries )
+V[]: Parametric entries
+G[]: Distances at each parametric entry
+
+i = floor(v/d)
+if abs(v-V[i]) < epsilon
+    return G[i]
+
+return G[i] + ( v - V[i] ) / ( V[i+1] - V[i] ) * ( G[i+1] - G[i] )
+
+*/
+
 #ifndef SPLINE_H
 #define SPLINE_H
 
@@ -15,7 +30,9 @@ class Spline
 {
     public:
         Spline();
-        glm::vec3 Interpolate( float t );
+        glm::vec3 Interpolate( double t );
+        double ArcLength( double t );
+        double InverseArcLength( double length );
 
         Spline& AddPoint( glm::vec3 p );
         Spline& InsertPoint( glm::vec3 p, size_t index );
@@ -28,11 +45,18 @@ class Spline
         {
             glm::dvec3 a, b, c, d;
         };
+        struct ArcSegment
+        {
+            double v, d;
+        };
 
         std::deque<glm::vec3> m_points;
         bool m_isSolved;
         std::vector<Segment> m_segments;
-        std::vector<double> m_lengths;
+        std::vector<double> m_chords;
+
+        std::vector<ArcSegment> m_arcLengthTable;
+        static constexpr int ARC_INTERVALS_PER_SEGMENT = 10;
 
         void Solve();
 };
