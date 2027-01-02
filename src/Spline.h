@@ -8,7 +8,9 @@
 #ifndef SPLINE_H
 #define SPLINE_H
 
-#include "Math.h"
+#include "LinearSystemSolver.h"
+#include "glm/glm.hpp"
+
 #include <deque>
 
 class Spline

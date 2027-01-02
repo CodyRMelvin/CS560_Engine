@@ -8,7 +8,6 @@
 #include "Application.h"
 #include "Math.h"
 #include <stdexcept>
-#include "Spline.h" 
 
 int main ( int argc, char* argv[] )
 {   
